@@ -2,8 +2,23 @@
 
 > Edge-Cloud Collaborative AI Vibration & Tilt Monitoring System
 
-![Demo](https://img.shields.io/badge/演示站点-ws--f427172ef30a72c1.lightvela.tech-5eead4)
-![Status](https://img.shields.io/badge/阶段-MVP_Demo-fbbf24)
+SENTINEL 面向桥梁、电力资产、运输和工业设备，记录冲击、倾斜和振动事件。边缘终端同步采集三轴倾角及三轴加速度，保留触发前 3 秒与触发后 7 秒的信号，供回放和诊断。
+
+当前仓库提供五页可交互演示，内置 **10 台模拟设备、84 条跨七天的事件**。在控制台选择设备，切换到 FFT 视图，或点击告警查看诊断报告。[功能需求与验收标准](OPTIMIZATION_BRIEF.md) · [固件命令协议](docs/app_cmd_commands.md)
+
+## 本地快速预览
+
+克隆仓库并切换到本版本的分支，启动 Python 3 静态服务。前端资源随仓库提供，无需安装前端依赖或部署 API。
+
+```sh
+git clone --branch feature/monitoring-console https://github.com/lgwsgc/sentinel-monitoring.git
+cd sentinel-monitoring
+python -m http.server 8000 --bind 127.0.0.1 --directory public
+```
+
+[打开首页](http://127.0.0.1:8000/?demo=1#/) · [直接进入控制台](http://127.0.0.1:8000/?demo=1#/console) · [查看数据分析](http://127.0.0.1:8000/?demo=1#/analysis)
+
+预览中的波形、分类和置信度使用演示数据。MQTT 配置面板会校验输入并生成命令预览。线上演示由 Vela 单独发布。[Vela 演示站](https://ws-f427172ef30a72c1.lightvela.tech/)
 
 ## 我们在做什么
 
@@ -43,19 +58,14 @@ SENTINEL 是一套面向**结构健康监测（SHM）与工业资产守护**的�
 ├── backend/
 │   └── app.mjs           # Vela ESM Worker，集群、事件、统计与演示库初始化
 ├── docs/
-│   └── app_cmd_commands.md   # 设备端 JSON 命令接口协议文档
+│   ├── app_cmd_commands.md   # 设备端 JSON 命令接口协议文档
+│   └── screenshots/         # 五个页面的截图
+├── scripts/
+│   └── chart-entry.js       # 本地 ECharts 模块的构建入口
 └── README.md
 ```
 
-## 演示站点
-
-👉 https://ws-f427172ef30a72c1.lightvela.tech/
-
-当前为 MVP 演示（模拟数据）。数据契约已按真实设备上报格式建模，后续只需接入 MQTT 桥接服务即可切换为真实数据流。
-
-## 页面与本地预览
-
-在仓库目录运行 `python -m http.server 8000 --directory public`，打开 [本地演示](http://localhost:8000/?demo=1#/)。演示模式使用内存中的七天设备事件，支持详情、频谱、检索、回放及配置命令预览。所有前端资源随仓库提供，无需安装前端依赖。
+## 页面与截图
 
 | 路由 | 页面 |
 | --- | --- |
@@ -67,7 +77,7 @@ SENTINEL 是一套面向**结构健康监测（SHM）与工业资产守护**的�
 
 ![集群控制台与事件判读](docs/screenshots/console.webp)
 
-其他页面实拍：[首页](docs/screenshots/home.webp) · [设备详情](docs/screenshots/device.webp) · [数据分析](docs/screenshots/analysis.webp) · [关于团队](docs/screenshots/about.webp)
+[首页截图](docs/screenshots/home.webp) · [设备详情截图](docs/screenshots/device.webp) · [数据分析截图](docs/screenshots/analysis.webp) · [关于页截图](docs/screenshots/about.webp)
 
 桥梁和采集终端图片为场景示意。集群底图沿用原站的 [DataV 中国行政区边界](https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json)，在仓库中保存了精简坐标的本地副本。
 
@@ -89,19 +99,32 @@ SENTINEL 是一套面向**结构健康监测（SHM）与工业资产守护**的�
 
 ## 本地验收
 
-在已初始化演示库的本地 HTTP 服务上，使用 Chrome 158 与 Lighthouse 12.8.2 的移动端模拟设置逐页冷启动。性能分数依次为首页 90、控制台 94、设备详情 100、数据分析 95、关于我们 99。五页的可访问性均为 100，CLS 均为 0。该结果取决于运行环境，线上发布后需在实际域名重新测量。
+在已初始化演示库的本地 HTTP 服务上，使用 Chrome 158 和 Lighthouse 12.8.2 做移动端冷启动测试。五页的 CLS 均为 0，分数如下。
 
-## 数据契约（真实设备上报示例）
+| 页面 | 性能 | 可访问性 |
+| --- | ---: | ---: |
+| 首页 | 90 | 100 |
+| 控制台 | 94 | 100 |
+| 设备详情 | 100 | 100 |
+| 数据分析 | 95 | 100 |
+| 关于我们 | 99 | 100 |
+
+后端通过 `node --check backend/app.mjs`。本地 SQLite 验证覆盖旧库迁移、重复播种、GET 只读以及每段事件波形的采样结构。浏览器验证覆盖五页导航、设备切换、回放、配置校验和报告抽屉。
+
+## 数据契约（设备报文节选）
 
 ```json
 {
-  "iccid": "8986...",
+  "iccid": "898607B91025D0426758",
   "type": "triggerData",
   "unixtime": 1796037096,
-  "batVol": 4.00, "chargeVol": 0.00,
-  "data": [[xAngle,yAngle,zAngle,xAcc,yAcc,zAcc], ...]  // 20 点/条 @ 20Hz
+  "batVol": 4.00,
+  "chargeVol": 0.00,
+  "data": [[-0.22, 0.01, 0.18, -1.75, 2.10, 0.84]]
 }
 ```
+
+示例只展示一个采样点。默认 20 Hz，每包 20 点，字段顺序为 `[xAngle, yAngle, zAngle, xAcc, yAcc, zAcc]`。
 
 ## Roadmap
 
